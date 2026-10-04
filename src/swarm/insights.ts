@@ -1,7 +1,8 @@
 import './insights.css';
 import { ObservationFloors, type Observatory, type ObservationSource, type Worker, type Conversation } from './insights-model';
 import { activities, type Swarm, type Selection } from './model';
-import { arcDial, budgetRule, flowDiagram, oMark, ribbon, sourceHue, type Segment } from './marks';
+import { arcDial, budgetRule, flowDiagram, lensGlyph, ribbon, sourceHue } from './marks';
+import { lens, type WindowSide } from './windows';
 
 const el = <T extends keyof HTMLElementTagNameMap>(tag: T, text?: string, cls?: string): HTMLElementTagNameMap[T] => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const btn = (label: string, action: () => void) => { const b = el('button', label); b.type = 'button'; b.onclick = action; return b; };
@@ -14,9 +15,11 @@ const empty = (): Observatory => ({ schemaVersion: 1, scope: 'factory-observator
  * section's Evidence drawer, never in the reading flow. */
 const chip = (text: string, tone?: string, title?: string) => { const s = el('span', text, tone ? `chip chip-${tone}` : 'chip'); if (title) s.title = title; return s; };
 const drawer = (summary: string, lines: string[]) => { const d = el('details', undefined, 'evidence-drawer'); d.append(el('summary', summary)); for (const line of lines) d.append(el('p', line)); return d; };
-const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Section order is the reading order: the deck is one long page, never tabs. */
+/** Section order is the reading order of the evidence, and the order of the
+ * dock keys. Each section lives inside its own lens: the opening frame holds
+ * the field, one line of scope and the dock, and nothing else. */
+const SIDES: Record<string, WindowSide> = { analytics: 'center', history: 'right', workers: 'wide', conversations: 'center', machines: 'center' };
 const SECTIONS: Array<[string, string, string, string[]]> = [
   ['analytics', 'Ledger', 'Paid budget per registered authority.', ['Held, limit and metered figures come from the paid ledger at its own revision. A logical cell allocation is a separate measure.', 'Final paid billing is not established by this contract.']],
   ['history', 'Timeline', 'Controller events, provider receipts and transcript stamps.', ['Each lane keeps its own provenance and is not merged into a single source of truth.', 'Controller history starts when this view connects; snapshot state does not reconstruct earlier events.']],
@@ -29,49 +32,31 @@ export function mountInsights(onSelect: (selection: Selection | null) => void) {
   let swarm: Swarm, selection: Selection | null = null, detail = empty(), chosen: string | null = null, filter = '', signature = '', temporalSignature = '', transcriptSignature = '', sourceSignature = '', transcriptKey: string | null = null, clock = Date.now();
   const floors = new ObservationFloors();
   const root = el('section', undefined, 'observatory-insights'); root.id = 'observatory-insights'; root.setAttribute('aria-label', 'Observatory instruments');
-  const head = el('header', undefined, 'deck-head');
-  const markSlot = el('div', undefined, 'deck-mark');
-  const ident = el('div', undefined, 'deck-ident');
+  // One hairline of scope floats over the field. Everything else waits in a lens.
+  const scopePick = el('label', undefined, 'o-scope__pick');
   const scopeTitle = el('h1', 'All registered sources');
-  const freshness = el('p', 'Waiting for observations', 'insight-freshness'); freshness.setAttribute('role', 'status');
-  ident.append(el('p', 'OBSERVATORY INSTRUMENTS', 'insight-kicker'), scopeTitle, freshness);
   const sourcePicker = el('select'); sourcePicker.setAttribute('aria-label', 'Observation source');
   sourcePicker.onchange = () => onSelect(sourcePicker.value ? { sourceId: sourcePicker.value, kind: 'source', id: sourcePicker.value } : null);
-  const scope = el('label', undefined, 'deck-scope'); scope.append(el('span', 'SCOPE'), sourcePicker);
+  scopePick.append(el('span', 'SCOPE', 'o-scope__kicker'), scopeTitle, sourcePicker);
+  const freshness = el('p', 'Waiting for observations', 'insight-freshness'); freshness.setAttribute('role', 'status');
+  const scopeBar = el('div', undefined, 'o-scope'); scopeBar.append(scopePick, freshness);
+  root.append(scopeBar);
   const vitals = el('div', undefined, 'deck-vitals');
-  head.append(markSlot, ident, scope, vitals);
-  const body = el('div', undefined, 'deck-body');
-  const spine = el('nav', undefined, 'deck-spine'); spine.setAttribute('aria-label', 'Observation views');
-  const spineList = el('ol'); spine.append(spineList);
-  const column = el('div', undefined, 'deck-sections');
-  const panels = new Map<string, HTMLElement>(), links = new Map<string, HTMLAnchorElement>();
+  const panels = new Map<string, HTMLElement>();
   for (const [index, [id, label, note, evidence]] of SECTIONS.entries()) {
-    const link = el('a', undefined, 'spine-link'); link.href = `#insights-${id}`;
-    // The URL fragment belongs to the authority selection, not section navigation.
-    link.onclick = event => { event.preventDefault(); document.getElementById(`insights-${id}`)!.scrollIntoView({ block: 'start' }); };
-    link.append(el('i', pad(index + 1)), el('span', label));
-    const item = el('li'); item.append(link); spineList.append(item); links.set(id, link);
     const section = el('section', undefined, `insight-section insight-${id}`); section.id = `insights-${id}`;
     const header = el('header', undefined, 'section-head');
-    const line = el('div', undefined, 'section-line');
-    line.append(el('span', pad(index + 1), 'section-numeral'), el('h2', label), el('p', note, 'insight-subtitle'));
-    header.append(line, drawer('Evidence', evidence));
+    header.append(el('p', note, 'insight-subtitle'), drawer('Evidence', evidence));
     const content = el('div', undefined, 'insight-content'); panels.set(id, content);
-    section.append(header, content); column.append(section);
+    section.append(header, content);
+    // A dock key carries its section's own fragment so the link reads true, but
+    // opening a lens never rewrites the authority fragment held in the URL.
+    lens({
+      id, title: label, side: SIDES[id]!, order: 20 + index, label, glyph: lensGlyph(id), href: `#insights-${id}`,
+      hint: `${label} · ${note}`, onOpen: () => section.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+    }).body.append(section);
   }
-  body.append(spine, column); root.append(head, body);
   document.querySelector('#swarm-app > footer')!.before(root);
-  const shortcut = btn('Instruments', () => root.scrollIntoView({ block: 'start' })); shortcut.id = 'swarm-instruments';
-  document.getElementById('swarm-find')!.after(shortcut);
-  if (typeof IntersectionObserver === 'function') {
-    const watcher = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const link = links.get(entry.target.id.replace('insights-', ''));
-        if (link && entry.isIntersecting) { for (const other of links.values()) other.removeAttribute('aria-current'); link.setAttribute('aria-current', 'true'); }
-      }
-    }, { rootMargin: '-15% 0px -70% 0px' });
-    for (const id of links.keys()) watcher.observe(document.getElementById(`insights-${id}`)!);
-  }
   const search = el('input'); search.type = 'search'; search.placeholder = 'Find a conversation'; search.setAttribute('aria-label', 'Find a conversation'); search.oninput = () => { filter = search.value; paintConversations(); };
   const conversationContent = panels.get('conversations')!, conversationBody = el('div', undefined, 'conversation-layout'); conversationContent.append(search, conversationBody);
   function scoped() { return detail.sources.filter(s => !selection || s.sourceId === selection.sourceId); }
@@ -123,7 +108,7 @@ export function mountInsights(onSelect: (selection: Selection | null) => void) {
       ledger.append(panel);
     }
     if (!ledger.childElementCount) ledger.append(el('p', 'No paid budget observation.', 'insight-empty'));
-    content.append(ledger);
+    content.append(vitals, ledger);
   }
   const LANES = ['var(--signal)', '#9ed7a6', '#b6a6ea'], LANE_NAMES = ['controller', 'provider receipt', 'transcript'];
   function paintHistory() {
@@ -260,20 +245,8 @@ export function mountInsights(onSelect: (selection: Selection | null) => void) {
     }
     content.append(grid);
   }
-  /** The O is the registry: one arc per registered authority, in the same
-   * deterministic hue the field uses. The mouth core is filled only when a
-   * running lease was counted in the current scope. */
-  function paintMark() {
-    const segments: Segment[] = swarm.sources.map(s => ({ color: sourceHue(s.id), broken: s.status !== 'observed' }));
-    const leased = sources().some(s => [...activities(s, clock, swarm.sample).values()].some(a => a === 'recent'));
-    const mark = oMark(segments, leased, 56);
-    mark.setAttribute('role', 'img');
-    mark.removeAttribute('aria-hidden');
-    mark.setAttribute('aria-label', `${swarm.sources.length} registered authorities · ${leased ? 'recent leased-cell evidence in scope' : 'no recent leased-cell evidence in scope'}; running leases require recent heartbeat/source evidence, with uncertain and retained records excluded`);
-    markSlot.replaceChildren(mark);
-  }
-  function paint() { paintMark(); paintAnalytics(); paintHistory(); paintWorkers(); paintConversations(); paintMachines(); }
-  function temporal() { paintMark(); paintAnalytics(); paintWorkers(); paintMachines(); }
+  function paint() { paintAnalytics(); paintHistory(); paintWorkers(); paintConversations(); paintMachines(); }
+  function temporal() { paintAnalytics(); paintWorkers(); paintMachines(); }
   return {
     observe(value: unknown, next: Swarm) {
       swarm = next;
@@ -293,7 +266,9 @@ export function mountInsights(onSelect: (selection: Selection | null) => void) {
       const selected = currentConversation(); if (chosen && !allConversations().some(v => v.key === chosen)) chosen = selected?.key ?? null;
       const scopeName = selection ? swarm.sources.find(s => s.id === selection!.sourceId)?.label ?? 'source' : 'All registered sources';
       scopeTitle.textContent = scopeName;
-      root.style.setProperty('--accent', selection ? sourceHue(selection.sourceId) : '#7fd1de');
+      // Lenses float in their own layer, so the authority hue is set on both.
+      const hue = selection ? sourceHue(selection.sourceId) : '#7fd1de';
+      root.style.setProperty('--accent', hue); document.body.style.setProperty('--accent', hue);
       freshness.textContent = `${swarm.sample ? 'Sample data · design preview' : 'Live read-only · 5s'} · ${scoped().length ? `detail read ${atTime(detail.observedAt)}` : 'worker detail unavailable'}`;
       const stamp = JSON.stringify([swarm, detail, selection]), signatureTime = timeSignature();
       if (stamp !== signature) { signature = stamp; temporalSignature = signatureTime; paint(); }

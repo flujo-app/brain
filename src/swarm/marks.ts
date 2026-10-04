@@ -177,3 +177,31 @@ export function flowDiagram(flow: DiagramFlow, currentId: string | null, current
  * source's hue. test/swarm.test.mjs asserts the two readers stay identical. */
 const hues = ['#7fd1de', '#9bb8e8', '#c2a7e8', '#e8a7b8', '#e8c98a', '#8fd9b6'];
 export const sourceHue = (id: string): string => hues[[...id].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0) % hues.length]!;
+
+/** Dock glyphs: one engraved key per lens, in the same line weight as the O.
+ * Each is a picture of the record it opens, never a generic icon set. */
+const GLYPHS: Record<string, string[]> = {
+  // An atlas of plates: three registered authorities on one arc.
+  atlas: ['M 3 16.5 Q 12 9 21 16.5', 'M 6.4 14.6 l 2.6 1.5 -2.6 1.5 -2.6 -1.5 z', 'M 12 10.9 l 2.9 1.7 -2.9 1.7 -2.9 -1.7 z', 'M 17.6 14.6 l 2.6 1.5 -2.6 1.5 -2.6 -1.5 z'],
+  // A sheet of evidence with a turned corner.
+  evidence: ['M 5.5 3.5 h 8.2 l 4.8 4.8 v 11.7 h -13 z', 'M 13.7 3.5 v 4.8 h 4.8', 'M 8.4 12.4 h 7.2', 'M 8.4 15.6 h 4.6'],
+  // The ledger rule: a measured line, a limit stop, a metered dash.
+  analytics: ['M 3.4 12 h 17.2', 'M 3.4 9.6 v 4.8', 'M 15.4 8.3 v 7.4', 'M 8 16.6 v 2', 'M 12 16.6 v 2', 'M 19.2 16.6 v 2', 'M 3.4 5.6 h 8.6'],
+  // Three lanes of timestamped record, each with its own provenance.
+  history: ['M 4 7 h 13', 'M 4 12 h 8.5', 'M 4 17 h 15.6', 'M 19.4 6 v 2', 'M 14.8 11 v 2', 'M 7.2 16 v 2'],
+  // Recorded flow: two nodes, one edge, one branch.
+  workers: ['M 3.4 7.4 h 6.4 v 4.2 h -6.4 z', 'M 14.2 13.2 h 6.4 v 4.2 h -6.4 z', 'M 9.8 9.5 q 4.2 0 4.2 5.8', 'M 11.6 13.3 l 2.6 2 -2.6 1.1', 'M 6.6 11.6 v 6 h 5.2'],
+  // The mouth: the Observatory only ever speaks about records.
+  conversations: ['M 4.2 11.4 q 7.8 -4.4 15.6 0', 'M 4.2 11.4 q 7.8 8.6 15.6 0', 'M 8.6 14.3 q 3.4 2.6 6.8 0', 'M 12 3.4 v 2.6', 'M 7 4.6 l 1 2.3', 'M 17 4.6 l -1 2.3'],
+  // A provider slip: a perforated edge over recorded operations.
+  machines: ['M 4.6 5.2 h 14.8 v 13.6 l -2.5 -1.4 -2.4 1.4 -2.5 -1.4 -2.5 1.4 -2.4 -1.4 -2.5 1.4 z', 'M 4.6 5.2 h 14.8', 'M 8 9.3 h 8', 'M 8 12.6 h 5.4'],
+  // The controller ledger: ordered events on a spine.
+  tracking: ['M 6.2 3.8 v 16.4', 'M 6.2 7.2 h 11.4', 'M 6.2 12 h 8', 'M 6.2 16.8 h 13', 'M 3.4 7.2 h 1.4', 'M 3.4 12 h 1.4', 'M 3.4 16.8 h 1.4'],
+};
+export function lensGlyph(id: string): SVGSVGElement {
+  const root = frame('0 0 24 24', 'lens-glyph');
+  root.setAttribute('width', '19');
+  root.setAttribute('height', '19');
+  for (const d of GLYPHS[id] ?? ['M 4 12 h 16']) root.append(svgNode('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  return root;
+}

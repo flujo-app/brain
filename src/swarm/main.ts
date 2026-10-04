@@ -6,7 +6,8 @@ import { activityEvidence, markerLegend, markerOf, markerTitle, SwarmRenderer, s
 import { swarmPreview } from './preview';
 import { mountInsights } from './insights';
 import { observatoryPreview } from './insights-preview';
-import { oMark } from './marks';
+import { lensGlyph, oMark } from './marks';
+import { lens, lensById, lensKey, type OWindow } from './windows';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const element = <T extends keyof HTMLElementTagNameMap>(tag: T, text?: string, className?: string): HTMLElementTagNameMap[T] => {
@@ -50,7 +51,11 @@ function select(next: Selection | null, move = true): void {
   document.body.style.setProperty('--accent', source ? sourceColor(source.id) : '#7fd1de');
   const hash = next && source ? selectionFragment(source, next) : '';
   history.replaceState(null, '', `${location.pathname}${location.search}${hash ? `#${hash}` : ''}`);
-  redraw(); if (move && (!next || !['task', 'effect'].includes(next.kind) || focusNode()?.key !== previousNode)) frameSelection();
+  redraw();
+  // A chosen record lifts its evidence lens without taking the keyboard: the
+  // field keeps its focus so arrow travel across the swarm is uninterrupted.
+  if (next) evidence.open(lensKey('evidence'), false);
+  if (move && (!next || !['task', 'effect'].includes(next.kind) || focusNode()?.key !== previousNode)) frameSelection();
   if (embedded) window.parent.postMessage({ protocol: 'brain-swarm/1', type: 'select', channel, selection: next && source ? { ...next, factoryId: source.factoryId } : null }, location.origin);
 }
 function sourceStatus(source: Source): string {
@@ -228,6 +233,7 @@ function redraw(): void {
   const recentLeased = [...index.nodes.values()].filter(node => node.cell && markerOf(node) === 'recent').length;
   const recentFigure = figure(String(recentLeased), 'recent leased');
   recentFigure.title = 'Cells with an unexpired running lease and recent heartbeat/source evidence. Uncertain, unknown-outcome and retained records are excluded; this is not a full lease census.';
+  $('caption-brief').textContent = swarm.sources.length ? `${swarm.sources.length} sources · ${cells.toLocaleString()} cells · ${tasks.toLocaleString()} tasks · ${recentLeased} recent leased` : 'no registered facts';
   $('swarm-counts').replaceChildren(figure(String(swarm.sources.length), 'sources'), figure(cells.toLocaleString(), 'cells'), figure(tasks.toLocaleString(), 'tasks'), recentFigure);
   const stale = swarm.sources.filter(source => sourceStatus(source) !== 'observed').length;
   // The masthead O carries the registry: one arc per authority, filled mouth
@@ -253,7 +259,8 @@ function observe(value: unknown): void {
   insights.observe((value as { observatory?: unknown }).observatory, next);
   swarm = next; index = new SwarmIndex(next);
   if (selection && (previous.get(selection.sourceId)?.factoryId !== index.sources.get(selection.sourceId)?.factoryId || !validSelection(selection))) select(null, false);
-  if (firstObservation) { const wanted = selectionHash(); if (wanted && validSelection(wanted)) selection = wanted; firstObservation = false; }
+  // A deep link arrives with its record already chosen, so its lens is lifted.
+  if (firstObservation) { const wanted = selectionHash(); if (wanted && validSelection(wanted)) { selection = wanted; evidence.open(lensKey('evidence'), false); } firstObservation = false; }
   const active = [...index.nodes.values()].filter(node => node.activity === 'recent').map(node => node.key).sort().join('|');
   const changedActivity = active && active !== lastActivity; lastActivity = active;
   redraw();
@@ -261,17 +268,38 @@ function observe(value: unknown): void {
   else if (wasFirst) frameSelection();
 }
 
+/* ── Lenses ────────────────────────────────────────────────────────────────
+ * The atlas, the evidence sheet and the tracking ledger are the very elements
+ * this viewer has always painted; they are adopted into floating lenses rather
+ * than rebuilt. A lens is hidden and inert when closed, never detached, so a
+ * close and reopen keeps every painted row, scroll offset and open drawer. */
+const atlas = lens({ id: 'atlas', title: 'Atlas', side: 'left', order: 10, label: 'Atlas', glyph: lensGlyph('atlas'),
+  hint: 'Registered authorities, recorded delegation and search' });
+atlas.body.append(document.querySelector('.swarm-navigation')!);
+const evidence = lens({ id: 'evidence', title: 'Evidence', side: 'right', order: 12, label: 'Evidence', glyph: lensGlyph('evidence'),
+  hint: 'The selected authority, cell, task or effect' });
+evidence.body.append(document.querySelector('.swarm-inspector')!);
+// Controller tracking shares the Timeline lens: both are records in time.
+lensById('history')?.body.append($('tracking-panel'));
+/** Keep a masthead shortcut in step with the lens it opens. */
+function shadow(view: OWindow, control: HTMLElement): void {
+  const previous = view.onToggle;
+  view.onToggle = open => { previous(open); control.setAttribute('aria-expanded', String(open)); };
+}
+shadow(atlas, $('swarm-explore'));
+const findSource = (origin: HTMLElement) => { atlas.open(origin, false); ($('swarm-search') as HTMLInputElement).focus({ preventScroll: true }); };
+
 createRenderer();
 ($('swarm-search') as HTMLInputElement).oninput = paintSearch;
 ($('swarm-mode') as HTMLSelectElement).onchange = event => { mode = (event.target as HTMLSelectElement).value as '3d' | '2d'; createRenderer(); };
 ($('swarm-follow') as HTMLInputElement).onchange = event => { follow = (event.target as HTMLInputElement).checked; };
 $('swarm-home').onclick = () => select(null);
-$('swarm-close').onclick = () => select(null, false);
-$('swarm-explore').onclick = () => { const hidden = document.body.classList.toggle('navigation-hidden'); $('swarm-explore').setAttribute('aria-expanded', String(!hidden)); frameSelection(); };
-$('swarm-find').onclick = () => { document.body.classList.remove('navigation-hidden'); document.body.classList.add('search-open'); $('swarm-search').focus(); };
+$('swarm-close').onclick = () => { select(null, false); evidence.close(); };
+$('swarm-explore').onclick = () => atlas.toggle($('swarm-explore'));
+$('swarm-find').onclick = () => findSource($('swarm-find'));
 window.addEventListener('keydown', event => {
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
-  if (event.key === '/' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) { event.preventDefault(); document.body.classList.remove('navigation-hidden'); document.body.classList.add('search-open'); $('swarm-search').focus(); }
+  if (event.key === '/' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) { event.preventDefault(); findSource($('swarm-find')); }
   if (event.key === 'Escape' || event.key === 'Backspace') { const node = focusNode(), parent = node?.parent && index.nodes.get(node.parent); event.preventDefault(); select(parent ? parent.selection : null); }
   if ((event.key === '[' || event.key === ']') && swarm.sources.length) {
     const position = Math.max(0, swarm.sources.findIndex(source => source.id === selection?.sourceId)), source = swarm.sources[(position + (event.key === '[' ? -1 : 1) + swarm.sources.length) % swarm.sources.length]!;

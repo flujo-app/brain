@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const generated = new URL('../.vite/insights-dom-tests/', import.meta.url);
 await mkdir(generated, { recursive: true });
-for (const name of ['insights', 'insights-model', 'model', 'preview', 'insights-preview', 'marks']) {
+for (const name of ['insights', 'insights-model', 'model', 'preview', 'insights-preview', 'marks', 'windows']) {
   const code = await readFile(new URL(`../src/swarm/${name}.ts`, import.meta.url), 'utf8');
   const result = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
     .replace(/import '\.\/insights\.css';/, '')
@@ -89,4 +89,40 @@ test('same-object render expires leased analytics; idle ticks expire worker/prov
   assert.equal(tool.open, false); assert.equal(transcript.scrollTop, 23);
   const metrics = document.querySelector('.metrics-grid'); now++; view.tick();
   assert.equal(document.querySelector('.metrics-grid'), metrics, 'unchanged temporal evidence does not repaint');
+});
+
+test('a lens keeps its painted record through close and reopen, and hands focus back to the key that opened it', t => {
+  const previous = globalThis.document;
+  const dom = new JSDOM('<main id="swarm-app"><input id="swarm-find"><footer></footer></main>', { url: 'http://localhost/swarm.html' });
+  globalThis.document = dom.window.document;
+  t.after(() => { globalThis.document = previous; dom.window.close(); });
+  const view = mountInsights(() => {}), swarm = swarmPreview();
+  view.observe(observatoryPreview(swarm.sources), swarm); view.render(swarm, null);
+  const key = document.querySelector('a[href="#insights-conversations"]'), lens = document.getElementById('window-conversations');
+  document.getElementById('insights-conversations').scrollIntoView = () => {};
+  // The opening frame holds the field and the dock: every lens starts closed,
+  // inert and invisible — but already painted, and never detached.
+  assert.equal(lens.dataset.open, 'false');
+  assert.equal(lens.hasAttribute('inert'), true);
+  assert.equal(key.getAttribute('aria-expanded'), 'false');
+  const transcript = document.querySelector('.transcript'), tool = transcript.querySelector('details');
+  assert.ok(lens.contains(transcript));
+  tool.open = false; transcript.scrollTop = 41;
+  const press = () => key.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  press();
+  assert.equal(lens.dataset.open, 'true');
+  assert.equal(lens.hasAttribute('inert'), false);
+  assert.equal(key.getAttribute('aria-expanded'), 'true');
+  press();
+  assert.equal(lens.dataset.open, 'false');
+  assert.equal(lens.hasAttribute('inert'), true);
+  assert.equal(key.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.activeElement, key, 'closing returns focus to the control that opened the lens');
+  // Closing hides the lens; it never rebuilds the record it is holding.
+  assert.equal(document.querySelector('.transcript'), transcript);
+  assert.equal(transcript.scrollTop, 41);
+  assert.equal(tool.open, false);
+  view.render(swarm, null);
+  assert.equal(document.querySelector('.transcript'), transcript);
+  assert.equal(tool.open, false);
 });
