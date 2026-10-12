@@ -340,14 +340,21 @@ export class SwarmRenderer {
     const occupied: Array<{ left: number; right: number; top: number; bottom: number }> = [];
     for (const label of this.labelElements) {
       const point = this.projected.get(label.dataset.key!); label.hidden = !point?.size || point.x < 0 || point.x > this.width || point.y < 0 || point.y > this.height;
-      if (point && point.y > this.height - 145) label.hidden = true;
+      const size = this.labelSizes.get(label)!;
+      // The caption now has its own row. Keep authority titles inside the
+      // measured stage and reserve only their actual height at the lower edge.
+      const isAuthority = label.classList.contains('source-label');
+      const labelX = point && isAuthority
+        ? Math.max(size.width / 2 + 8, Math.min(this.width - size.width / 2 - 8, point.x)) : point?.x;
+      const labelY = point && isAuthority
+        ? Math.max(8, Math.min(this.height - size.height - 8, point.y + 18)) : point ? point.y + 18 : undefined;
+      if (point && !isAuthority && labelY! + size.height > this.height - 8) label.hidden = true;
       if (point && !label.hidden) {
-        const size = this.labelSizes.get(label)!;
-        const rect = { left: point.x - size.width / 2 - 4, right: point.x + size.width / 2 + 4, top: point.y + 16, bottom: point.y + 20 + size.height };
+        const rect = { left: labelX! - size.width / 2 - 4, right: labelX! + size.width / 2 + 4, top: labelY! - 2, bottom: labelY! + 2 + size.height };
         if (occupied.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top)) label.hidden = true;
         else occupied.push(rect);
       }
-      if (point) label.style.transform = `translate(${point.x}px,${point.y + 18}px) translateX(-50%)`;
+      if (point) label.style.transform = `translate(${labelX}px,${labelY}px) translateX(-50%)`;
     }
     this.submissions++; this.lastSubmissionMs = performance.now() - start;
     this.onStats({ mode: this.mode, visible: this.nodes.length, labels: this.labelElements.length, draws: this.gl?.info.render.calls ?? 0, submissions: this.submissions, cpuMs: this.lastSubmissionMs });

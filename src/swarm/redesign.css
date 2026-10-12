@@ -1,0 +1,679 @@
+
+/* ========================================================================== 
+   OBSERVATORY REDESIGN — map shell, focus, motion, phone.
+   Concept: a read-only operator's window onto durable factory work.
+   The map has the room; the Atlas and evidence sit beside it; instruments
+   follow below. Authority hues stay per-source; --accent is structural only.
+   ========================================================================== */
+
+:root{
+  --ink-raise:rgba(14,20,32,.92);
+  --ink-sunk:#05080e;
+  --focus-ring:#f2d48a;
+  --rule-soft:rgba(150,180,210,.09);
+  --space-pad:clamp(12px,1.6vw,22px);
+  --type-body:15px;
+  --type-label:11px;
+}
+
+body{
+  font-size:var(--type-body);
+  line-height:1.5;
+  text-rendering:optimizeLegibility;
+}
+
+/* Legibility: mono labels were tiny; raise the floor without changing voice. */
+.section-title,
+.chip,
+.marker-guide,
+.field-counts,
+.field-legend,
+.space-caption,
+.scope-note,
+.evidence-kicker,
+.insight-kicker{
+  font-size:var(--type-label);
+  letter-spacing:.08em;
+  color:var(--muted);
+}
+
+/* Header: one calm rule, brand left, read-only statement right. */
+.swarm-top{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 18px;
+  padding:12px var(--space-pad);
+  border-bottom:1px solid var(--rule);
+  background:var(--ink-raise);
+}
+.swarm-brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+.brand-mark{ color:var(--signal); }
+.read-only{
+  font:var(--kicker);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--muted);
+  border:1px solid var(--rule-strong);
+  padding:4px 8px;
+  border-radius:2px;
+}
+#swarm-status{ color:var(--muted); font-size:13px; }
+
+/* Shell: map pane gets the bulk; Atlas docks to the right on wide screens. */
+.swarm-shell{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(280px,22vw);
+  gap:0;
+  min-height:min(78vh,760px);
+  align-items:stretch;
+}
+.swarm-navigation{
+  min-width:0;
+  border-left:1px solid var(--rule);
+  background:var(--plate-solid);
+  overflow:auto;
+  max-height:min(78vh,760px);
+  padding:var(--space-pad);
+}
+.swarm-space{
+  position:relative;
+  min-width:0;
+  min-height:min(70vh,640px);
+  background:
+    radial-gradient(ellipse at 50% 35%,rgba(127,209,222,.06),transparent 60%),
+    var(--ink);
+  overflow:hidden;
+}
+#swarm-stage{
+  position:absolute;
+  inset:0;
+}
+.field-grid{ opacity:.55; }
+.field-vignette{
+  background:radial-gradient(ellipse at center,transparent 45%,rgba(4,6,11,.75) 100%);
+  pointer-events:none;
+}
+
+/* Floating toolbar and captions sit on the map, never over the Atlas. */
+.space-toolbar{
+  position:absolute;
+  top:var(--space-pad);
+  left:var(--space-pad);
+  right:var(--space-pad);
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  z-index:2;
+}
+.space-controls{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.space-caption{
+  position:absolute;
+  left:var(--space-pad);
+  bottom:calc(var(--space-pad) + 4px);
+  max-width:min(520px,70%);
+  z-index:2;
+  background:var(--ink-raise);
+  border:1px solid var(--rule);
+  padding:8px 10px;
+  border-radius:2px;
+}
+.field-counts{
+  position:absolute;
+  right:var(--space-pad);
+  bottom:calc(var(--space-pad) + 4px);
+  z-index:2;
+  background:var(--ink-raise);
+  border:1px solid var(--rule);
+  padding:6px 10px;
+}
+.field-legend{ position:absolute; left:var(--space-pad); top:calc(var(--space-pad) + 52px); z-index:1; }
+
+/* Labels remain legible: stronger plate, real contrast. */
+#swarm-labels .swarm-label{
+  color:var(--text);
+  text-shadow:0 1px 2px rgba(0,0,0,.9);
+  font-size:12px;
+}
+#swarm-labels .swarm-label.selected{
+  color:#fff;
+  outline:1px solid var(--focus-ring);
+  outline-offset:3px;
+}
+#swarm-labels .swarm-label.source-label{ font-family:var(--mono); }
+
+/* Atlas (navigation) body */
+.search-label{ display:block; font:var(--kicker); letter-spacing:.1em; color:var(--muted); margin-bottom:6px; text-transform:uppercase; }
+#swarm-search{
+  width:100%;
+  min-height:44px;
+  padding:10px 12px;
+  background:var(--ink-sunk);
+  color:var(--text);
+  border:1px solid var(--rule-strong);
+  border-radius:2px;
+}
+#swarm-search:focus{ outline:none; border-color:var(--focus-ring); }
+.rail-heading{ font-family:var(--serif); font-size:20px; margin:18px 0 8px; color:var(--text); font-weight:500; }
+#source-list,#branch-list{ list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.source-name{ font-family:var(--serif); font-size:16px; color:var(--text); }
+#branch-pages{ color:var(--muted); font-size:13px; }
+.scope-note{ line-height:1.45; }
+
+/* Touch targets: every interactive atlas control reaches 44px. */
+#source-list button,#branch-list button,#swarm-close,#swarm-inspect,
+.space-controls button,.space-controls label{
+  min-height:44px;
+  min-width:44px;
+}
+#source-list button,#branch-list button{
+  width:100%;
+  text-align:left;
+  padding:8px 10px;
+  background:transparent;
+  color:var(--text);
+  border:1px solid var(--rule);
+  border-radius:2px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+#source-list button:hover,#branch-list button:hover{ border-color:var(--rule-strong); background:var(--plate-lit); }
+#source-list button[aria-pressed="true"],#branch-list button[aria-pressed="true"],
+#source-list button[aria-current="true"],#branch-list button[aria-current="true"]{
+  border-color:var(--focus-ring);
+  background:var(--plate-lit);
+}
+
+/* Evidence inspector: docks in the Atlas column; reads like a ledger page. */
+.swarm-inspector{
+  margin-top:18px;
+  padding-top:14px;
+  border-top:1px solid var(--rule);
+}
+.swarm-inspector.has-selection{ border-color:var(--rule-strong); }
+.evidence-kicker{ font:var(--kicker); letter-spacing:.12em; text-transform:uppercase; }
+.marker-guide{ line-height:1.6; }
+.navigation-hidden .swarm-navigation{ display:none; }
+
+/* Mobile/narrow: map first, Atlas underneath, nothing wider than the viewport. */
+@media (max-width:900px){
+  .swarm-shell{ grid-template-columns:minmax(0,1fr); min-height:0; }
+  .swarm-space{ min-height:min(64vh,560px); }
+  .swarm-navigation{ border-left:0; border-top:1px solid var(--rule); max-height:none; overflow:visible; }
+  .space-caption{ max-width:calc(100% - 2*var(--space-pad)); }
+  .field-legend{ display:none; }
+}
+@media (max-width:480px){
+  :root{ --type-body:16px; --type-label:12px; }
+  .swarm-top{ padding:10px 14px; }
+  .read-only{ font-size:10px; }
+  .space-toolbar{ position:relative; top:auto; left:auto; right:auto; padding:10px; }
+  .swarm-space{ min-height:58vh; }
+  .space-caption{ position:relative; left:auto; bottom:auto; max-width:none; margin:8px 10px; }
+  .field-counts{ position:relative; right:auto; bottom:auto; margin:8px 10px; display:inline-block; }
+  .swarm-navigation{ padding:14px; }
+  #swarm-search{ font-size:16px; }
+  body{ overflow-x:hidden; }
+  #swarm-app,.swarm-shell,.swarm-space,.swarm-navigation{ max-width:100vw; }
+}
+
+/* Keyboard focus, visible everywhere, in one warm colour distinct from amber uncertainty. */
+:focus-visible{
+  outline:2px solid var(--focus-ring);
+  outline-offset:2px;
+  border-radius:2px;
+}
+
+/* Reduced motion: nothing animates; state is carried by shape and text. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:0.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:0.001ms !important;
+    scroll-behavior:auto !important;
+  }
+}
+
+
+/* ==========================================================================
+   OBSERVATORY REDESIGN — instruments deck chrome and spine.
+   The deck is a ledger: a serif head with vitals, a mono spine index, and
+   numbered sections separated by hairlines. Read-only throughout.
+   ========================================================================== */
+
+#observatory-insights{
+  position:relative;
+  background:linear-gradient(180deg,var(--deep),var(--ink) 40%);
+  border-top:1px solid var(--rule-strong);
+  color:var(--text);
+  font-size:var(--type-body);
+}
+
+.deck-head{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  gap:6px 20px;
+  align-items:end;
+  padding:clamp(18px,2.4vw,32px) var(--space-pad) 14px;
+  border-bottom:1px solid var(--rule);
+}
+.deck-mark{
+  width:44px;
+  height:44px;
+  color:var(--signal);
+}
+.deck-ident{
+  font-family:var(--serif);
+  font-size:clamp(22px,2.6vw,32px);
+  line-height:1.15;
+  font-weight:500;
+  letter-spacing:-.005em;
+  margin:0;
+  color:var(--text);
+}
+.deck-scope{
+  font:var(--kicker);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--muted);
+  display:block;
+  margin-top:4px;
+}
+.deck-vitals{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  justify-content:flex-end;
+  font-family:var(--mono);
+  font-size:12px;
+  color:var(--muted);
+}
+
+.deck-body{
+  display:grid;
+  grid-template-columns:minmax(150px,200px) minmax(0,1fr);
+  gap:0;
+  align-items:start;
+}
+.deck-spine{
+  position:sticky;
+  top:0;
+  padding:var(--space-pad) 12px var(--space-pad) var(--space-pad);
+  border-right:1px solid var(--rule);
+  align-self:start;
+}
+.deck-spine ol{ list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.spine-link{
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  padding:6px 10px;
+  color:var(--muted);
+  text-decoration:none;
+  font-family:var(--mono);
+  font-size:12px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  border-left:2px solid transparent;
+  border-radius:0 2px 2px 0;
+}
+.spine-link:hover{ color:var(--text); background:var(--plate-lit); }
+.spine-link[aria-current="true"],.spine-link[aria-current="location"]{
+  color:var(--text);
+  border-left-color:var(--focus-ring);
+  background:var(--plate-lit);
+}
+
+.deck-sections{
+  min-width:0;
+  padding:0 var(--space-pad) 40px;
+}
+
+/* Sections: numbered ledger entries separated by hairlines. */
+.insight-section{
+  padding:clamp(20px,3vw,36px) 0;
+  border-bottom:1px solid var(--rule-soft);
+  scroll-margin-top:16px;
+}
+.insight-section:last-child{ border-bottom:0; }
+.section-head{ margin-bottom:16px; }
+.section-line{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:4px 14px;
+  align-items:baseline;
+}
+.section-numeral{
+  font-family:var(--serif);
+  font-size:14px;
+  color:var(--muted);
+  font-variant-numeric:oldstyle-nums;
+}
+.section-line h2,.section-title{
+  font-family:var(--serif);
+  font-size:clamp(20px,2.2vw,26px);
+  line-height:1.2;
+  font-weight:500;
+  margin:0;
+  color:var(--text);
+}
+.insight-subtitle{
+  grid-column:2;
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.5;
+  max-width:70ch;
+  margin:2px 0 0;
+}
+.insight-freshness{
+  font-family:var(--mono);
+  font-size:12px;
+  color:var(--muted);
+  letter-spacing:.04em;
+}
+.insight-kicker{ font:var(--kicker); letter-spacing:.12em; text-transform:uppercase; }
+
+/* Metrics: serif figures on a quiet plate. */
+.metrics-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:1px;
+  background:var(--rule);
+  border:1px solid var(--rule);
+  margin-bottom:18px;
+}
+.metric{
+  background:var(--plate-solid);
+  padding:14px 16px;
+  min-width:0;
+}
+.metric-lead{
+  font-family:var(--serif);
+  font-size:clamp(28px,3.2vw,40px);
+  line-height:1;
+  font-variant-numeric:lining-nums tabular-nums;
+  color:var(--text);
+}
+.metric .insight-meta,.metric small{
+  display:block;
+  margin-top:6px;
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:.06em;
+  color:var(--muted);
+}
+
+.insight-empty{
+  color:var(--muted);
+  font-style:italic;
+  padding:18px 0;
+  border-top:1px dashed var(--rule-strong);
+}
+.insight-warning{
+  color:var(--warn);
+  border-left:2px solid var(--warn);
+  padding:8px 12px;
+  background:rgba(224,168,92,.06);
+  font-size:14px;
+}
+
+/* Evidence drawers: real disclosure targets, generous hit area. */
+.evidence-drawer{
+  margin-top:14px;
+  border-top:1px solid var(--rule);
+}
+.evidence-drawer>summary{
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  cursor:pointer;
+  font-family:var(--mono);
+  font-size:12px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+  list-style:none;
+}
+.evidence-drawer>summary:hover{ color:var(--text); }
+.evidence-drawer[open]>summary{ color:var(--text); }
+
+/* Narrow deck: spine becomes a horizontal, scrollable index. */
+@media (max-width:900px){
+  .deck-head{ grid-template-columns:auto minmax(0,1fr); }
+  .deck-vitals{ grid-column:1 / -1; justify-content:flex-start; }
+  .deck-body{ grid-template-columns:minmax(0,1fr); }
+  .deck-spine{
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:var(--ink-raise);
+    border-right:0;
+    border-bottom:1px solid var(--rule);
+    padding:8px var(--space-pad);
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  .deck-spine ol{ grid-auto-flow:column; grid-auto-columns:max-content; gap:4px; }
+  .spine-link{ min-height:44px; border-left:0; border-bottom:2px solid transparent; border-radius:2px; }
+  .spine-link[aria-current="true"],.spine-link[aria-current="location"]{ border-bottom-color:var(--focus-ring); }
+}
+@media (max-width:480px){
+  .deck-head{ grid-template-columns:minmax(0,1fr); }
+  .deck-mark{ width:34px; height:34px; }
+  .section-line{ grid-template-columns:minmax(0,1fr); }
+  .insight-subtitle{ grid-column:1; }
+  .deck-sections{ padding:0 14px 32px; }
+  .metrics-grid{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+}
+@media (prefers-reduced-motion:reduce){
+  #observatory-insights *{ scroll-behavior:auto !important; }
+}
+
+
+/* ==========================================================================
+   OBSERVATORY REDESIGN — instrument detail: chips, budgets, timeline,
+   worker flows, transcripts and provider observations.
+   Amber (--warn) marks unknown or uncertain evidence only.
+   ========================================================================== */
+
+.chip{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:24px;
+  padding:3px 8px;
+  border:1px solid var(--rule-strong);
+  border-radius:2px;
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--muted);
+  background:transparent;
+  white-space:nowrap;
+}
+.chip-live,.chip-recent{ color:var(--signal); border-color:rgba(127,209,222,.45); }
+.chip-warn,.chip-uncertain{ color:var(--warn); border-color:rgba(224,168,92,.5); background:rgba(224,168,92,.05); }
+.chip-retired,.chip-stale,.chip-quiet{ color:var(--quiet); border-style:dashed; }
+.chip-sample{ color:var(--hist); }
+
+/* Budgets: a spend ledger with a hairline scale, not decorative bars. */
+.budget-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap:18px;
+}
+.budget-legend{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  margin-top:10px;
+  font-family:var(--mono);
+  font-size:12px;
+  color:var(--muted);
+}
+
+/* Timeline: a long hairline with dated ticks; scrolls sideways, never wider than the page. */
+.insight-timeline{
+  position:relative;
+  padding:12px 0 4px;
+  max-width:100%;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.insight-timeline ol,.insight-timeline ul{ list-style:none; margin:0; padding:0; }
+.insight-timeline li{
+  position:relative;
+  padding:8px 0 8px 22px;
+  border-left:1px solid var(--rule-strong);
+  font-size:14px;
+}
+.insight-timeline li::before{
+  content:"";
+  position:absolute;
+  left:-5px;
+  top:14px;
+  width:9px;
+  height:9px;
+  border:1px solid var(--muted);
+  border-radius:50%;
+  background:var(--ink);
+}
+
+/* Conversations and transcripts: readable measure, mono for tool output. */
+.conversation-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.transcript{
+  font-size:14px;
+  line-height:1.6;
+  max-height:min(60vh,560px);
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+  padding-right:4px;
+}
+.transcript code,.transcript pre{ font-family:var(--mono); font-size:12px; overflow-wrap:anywhere; white-space:pre-wrap; }
+
+/* Provider observations: a grid of recorded facts, never a live status board. */
+.provider-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+  gap:1px;
+  background:var(--rule);
+  border:1px solid var(--rule);
+}
+.provider-grid>*{ background:var(--plate-solid); padding:12px 14px; min-width:0; }
+
+/* Focus and touch for instrument controls. */
+#observatory-insights button,#observatory-insights summary{ min-height:44px; }
+#observatory-insights :focus-visible{ outline:2px solid var(--focus-ring); outline-offset:2px; }
+
+@media (max-width:480px){
+  .chip{ white-space:normal; }
+  .budget-legend{ font-size:12px; }
+  .conversation-layout{ grid-template-columns:minmax(0,1fr); }
+  .transcript{ max-height:50vh; }
+}
+@media (prefers-reduced-motion:reduce){
+  #observatory-insights *{ transition-duration:0.001ms !important; scroll-behavior:auto !important; }
+}
+
+/* Integrate the docked layout with the retained DOM. The caption is outside
+ * the observed canvas stage, so the map can use its entire measured pane. */
+.swarm-top{height:auto;min-height:72px;padding:12px 22px}
+.swarm-brand{font-size:25px}
+.swarm-top button{min-height:40px;font-size:12px;padding:9px 13px}
+.swarm-shell{height:clamp(540px,76vh,760px);min-height:540px;grid-template-columns:minmax(0,1fr) 300px}
+.swarm-space{grid-column:1;grid-row:1;inset:auto;min-height:0;height:100%;display:grid;grid-template-rows:auto minmax(240px,1fr) auto auto}
+.swarm-navigation{position:relative;grid-column:2;grid-row:1;inset:auto;width:auto;height:100%;max-height:none;margin:0;padding:22px;box-shadow:none;border:0;border-left:1px solid var(--rule);background:var(--plate-solid)}
+.space-toolbar{position:relative;inset:auto;padding:12px 16px;z-index:5;border-bottom:1px solid var(--rule);background:var(--ink)}
+.space-controls{margin-left:auto;padding:5px 8px;border-radius:4px}
+.space-controls button,.space-controls select{font-size:12px;min-height:38px}
+.follow-control{font-size:11px}
+#swarm-path{position:relative;padding:5px 8px;font-size:12px}
+#swarm-stage{position:relative;inset:auto;min-height:240px;height:100%;width:100%}
+.space-caption{position:relative;inset:auto;margin:0;max-width:none;display:block;padding:14px 20px;border:0;border-top:1px solid var(--rule);border-radius:0;background:var(--ink-raise)}
+.caption-kicker{font-size:11px;margin:0 0 10px}
+.field-counts{position:static;inset:auto;display:flex;gap:0;max-width:540px;padding:0;margin:0 0 10px;border:0;background:transparent}
+.field-counts b{font-size:28px}
+.field-counts small{font-size:10px}
+.field-legend{position:static;inset:auto;display:flex;flex-wrap:wrap;gap:12px;margin:0;font-size:10px}
+.legend-note{font-size:10px;margin:8px 0 0}
+.swarm-timeline{position:relative;inset:auto;width:auto;max-width:none;margin:0;padding:12px 20px;border:0;border-top:1px solid var(--rule);background:var(--ink)}
+.swarm-measurements{right:16px;bottom:10px;z-index:10;font-size:10px}
+.rail-heading{margin:24px 0 12px}
+.rail-heading .section-title{font:400 20px/1.2 var(--serif);letter-spacing:.06em}
+#source-list button{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px 12px;padding:12px;min-height:76px}
+#source-list button .source-name{grid-column:2;min-width:0;overflow-wrap:normal;font-size:18px}
+#source-list button small{grid-column:2;font-size:10px;line-height:1.5;letter-spacing:.03em;min-width:0}
+#source-list .source-dot{grid-column:1;grid-row:1/3}
+#branch-list button{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.scope-note{font-size:11px;line-height:1.6}
+#swarm-labels .swarm-label.source-label{font:400 17px/1.2 var(--serif)}
+#swarm-labels .swarm-label[hidden]{display:none}
+.has-selection .swarm-shell{grid-template-columns:minmax(0,1fr) 280px 340px}
+.has-selection .swarm-inspector{position:relative;grid-column:3;grid-row:1;inset:auto;width:auto;height:100%;margin:0;max-height:none;overflow:auto;padding:22px;border:0;border-left:1px solid var(--rule);background:var(--plate-solid);box-shadow:none}
+.swarm-inspector p,.swarm-inspector dl{font-size:13px}
+.swarm-inspector dt,.swarm-inspector h3{font-size:11px}
+.swarm-inspector button:not(#swarm-close){font-size:13px;min-height:44px}
+.navigation-hidden .swarm-shell{grid-template-columns:minmax(0,1fr)}
+.navigation-hidden .swarm-space{grid-column:1}
+.navigation-hidden.has-selection .swarm-shell{grid-template-columns:minmax(0,1fr) 340px}
+.navigation-hidden.has-selection .swarm-inspector{grid-column:2}
+.deck-ident .insight-kicker{font:11px/1.5 var(--mono)}
+.deck-head h1{font-size:clamp(30px,3.5vw,46px)}
+.deck-mark .o-mark{width:100%;height:100%;display:block}
+.deck-spine ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.insight-freshness,.deck-scope{font-size:11px;letter-spacing:.03em}
+.metric-card small{font-size:11px;line-height:1.6}
+.deck-sections{min-width:0}
+.deck-vitals{grid-column:1/-1;display:block;width:100%;margin-top:20px}
+.metrics-grid{width:100%;grid-template-columns:1.25fr repeat(5,minmax(0,1fr));background:transparent;gap:0}
+.metric-card{min-width:0;background:var(--plate-solid);padding:18px}
+.metric-card:first-child{padding-left:18px}
+.vital-dial{width:96px;height:96px}
+
+@media(max-width:1100px){
+  .has-selection .swarm-shell,.navigation-hidden.has-selection .swarm-shell{height:auto;grid-template-columns:minmax(0,1fr) 280px}
+  .has-selection .swarm-space,.has-selection .swarm-navigation{height:600px}
+  .has-selection .swarm-inspector,.navigation-hidden.has-selection .swarm-inspector{grid-column:1/-1;grid-row:2;height:auto;max-height:480px;border-left:0;border-top:1px solid var(--rule)}
+  .navigation-hidden.has-selection .swarm-shell{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:900px){
+  .swarm-shell,.has-selection .swarm-shell,.navigation-hidden.has-selection .swarm-shell{height:auto;min-height:0;grid-template-columns:minmax(0,1fr)}
+  .swarm-space,.has-selection .swarm-space{grid-column:1;grid-row:1;height:640px;min-height:0}
+  .swarm-navigation,.has-selection .swarm-navigation{grid-column:1;grid-row:2;height:auto;max-height:440px;overflow:auto;border-left:0;border-top:1px solid var(--rule)}
+  .has-selection .swarm-inspector,.navigation-hidden.has-selection .swarm-inspector{grid-column:1;grid-row:3;max-height:480px}
+  .deck-spine ol{grid-auto-flow:column;grid-auto-columns:max-content}
+  .deck-spine{position:sticky;top:0}
+  .insight-section{scroll-margin-top:80px}
+  .metrics-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:480px){
+  .swarm-top{gap:8px;padding:14px}
+  .swarm-brand{font-size:24px;width:100%}
+  .swarm-top button{flex:1;min-height:44px;font-size:11px}
+  #swarm-status{flex-basis:100%;text-align:left;font-size:11px;order:2}
+  .read-only{display:inline-flex;align-items:center;order:3;font-size:10px;min-height:24px}
+  .swarm-space,.has-selection .swarm-space{height:690px}
+  .space-toolbar{padding:10px;gap:8px}
+  .space-controls{margin:0;justify-content:flex-start;width:100%;border-radius:2px}
+  .space-controls button,.space-controls select{min-height:44px}
+  .follow-control{min-height:44px;font-size:11px}
+  .space-caption{margin:0;padding:14px}
+  .field-counts{width:100%;max-width:none;gap:0}
+  .field-counts>span{flex:1;min-width:0}
+  .field-counts strong,.field-counts b{font-size:25px}
+  .field-legend{gap:8px 12px;font-size:10px}
+  .swarm-navigation{padding:18px}
+  .deck-head{padding:22px 16px}
+  .deck-body{padding:16px 0 32px}
+  .deck-spine{padding:8px 12px;max-width:100vw}
+  .metrics-grid{padding:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metric-card{min-width:0;padding:14px}
+  .metric-card:first-child{padding-left:14px}
+  .metric-card strong{font-size:30px}
+  .insight-timeline li{grid-template-columns:8px 54px minmax(0,1fr);gap:8px;font-size:12px}
+  .provider-grid{grid-template-columns:minmax(0,1fr)}
+}

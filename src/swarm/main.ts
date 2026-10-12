@@ -7,6 +7,7 @@ import { swarmPreview } from './preview';
 import { mountInsights } from './insights';
 import { observatoryPreview } from './insights-preview';
 import { oMark } from './marks';
+import './redesign.css';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const element = <T extends keyof HTMLElementTagNameMap>(tag: T, text?: string, className?: string): HTMLElementTagNameMap[T] => {
