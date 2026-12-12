@@ -25,6 +25,28 @@ const isNode = (value: Origin | undefined): value is HTMLElement =>
   !!value && typeof (value as HTMLElement).focus === 'function' && typeof (value as HTMLElement).getBoundingClientRect === 'function';
 const rectOf = (origin: Origin | undefined): DOMRect | null => (isNode(origin) ? origin.getBoundingClientRect() : (origin as DOMRect | null | undefined) ?? null);
 const animatable = (node: Element): boolean => typeof node.animate === 'function';
+
+/** Hold a thrown lens inside the viewport.
+ *
+ * The close control lives in the top-right corner of the bar, so that corner
+ * wins the argument: the floor and the left edge give way, the ceiling and the
+ * right edge decide. A lens wider or taller than the viewport therefore
+ * overhangs away from its × rather than across it. Pure arithmetic — it takes
+ * a measured rect and gives back the offset the window should hold. */
+export interface Point { x: number; y: number }
+export interface Edges { left: number; top: number; right: number; bottom: number }
+export function confine(box: Edges, view: { width: number; height: number }, offset: Point, edge = 10): Point {
+  // Each correction is measured from the offset the window is already holding,
+  // never stacked on the one before it, so two opposite edges cannot drag the
+  // window twice. The last one written wins: the ceiling for y, the right edge
+  // for x — the two the close control is pinned to.
+  let { x, y } = offset;
+  if (box.bottom > view.height - edge) y = offset.y - (box.bottom - (view.height - edge));
+  if (box.top < edge) y = offset.y + (edge - box.top);
+  if (box.left < edge) x = offset.x + (edge - box.left);
+  if (box.right > view.width - edge) x = offset.x - (box.right - (view.width - edge));
+  return { x: Math.round(x), y: Math.round(y) };
+}
 const make = (tag: string, cls: string, text?: string): HTMLElement => {
   const node = document.createElement(tag); node.className = cls; if (text !== undefined) node.textContent = text; return node;
 };
@@ -52,7 +74,7 @@ export class OWindow {
   private opener: HTMLElement | null = null;
   private motion: Animation | null = null;
   private live = false;
-  private offset = { x: 0, y: 0 };
+  private offset: Point = { x: 0, y: 0 };
   private drag: { pointer: number; x: number; y: number } | null = null;
   onToggle: (open: boolean) => void = () => undefined;
 
@@ -85,6 +107,9 @@ export class OWindow {
       event.stopPropagation(); event.preventDefault(); this.close();
     });
     this.wireDrag();
+    // A window that was moved is measured again when the viewport changes, so
+    // resizing can never strand it — or its close control — off the screen.
+    if (typeof addEventListener === 'function') addEventListener('resize', this.settle);
     layer().append(this.root);
   }
 
@@ -165,6 +190,13 @@ export class OWindow {
     this.bar.addEventListener('dblclick', () => { this.offset = { x: 0, y: 0 }; this.place(); });
   }
 
+  /** On a phone a lens is a sheet on the bottom edge and is not draggable, so
+   * any offset it was holding is set back down on the way across. */
+  private settle = (): void => {
+    if (sheet()) { if (this.offset.x || this.offset.y) { this.offset = { x: 0, y: 0 }; this.place(); } return; }
+    if (this.offset.x || this.offset.y) this.place();
+  };
+
   private place(): void {
     const apply = () => {
       this.root.style.setProperty('--dx', `${Math.round(this.offset.x)}px`);
@@ -173,12 +205,10 @@ export class OWindow {
     apply();
     const box = this.root.getBoundingClientRect();
     if (!box.width) return;
-    let corrected = false;
-    if (box.right < 140) { this.offset.x += 140 - box.right; corrected = true; }
-    if (box.left > window.innerWidth - 140) { this.offset.x -= box.left - (window.innerWidth - 140); corrected = true; }
-    if (box.top < 6) { this.offset.y += 6 - box.top; corrected = true; }
-    if (box.top > window.innerHeight - 64) { this.offset.y -= box.top - (window.innerHeight - 64); corrected = true; }
-    if (corrected) apply();
+    const held = confine(box, { width: window.innerWidth, height: window.innerHeight }, this.offset);
+    if (held.x === this.offset.x && held.y === this.offset.y) return;
+    this.offset = held;
+    apply();
   }
 }
 

@@ -18,6 +18,7 @@ const { swarmPreview } = await import(new URL('preview.mjs', generated));
 const { observatoryPreview } = await import(new URL('insights-preview.mjs', generated));
 const { activities } = await import(new URL('model.mjs', generated));
 const { flowDiagram } = await import(new URL('marks.mjs', generated));
+const { confine } = await import(new URL('windows.mjs', generated));
 
 test('section navigation retains authority fragments and completed operations stay distinct from deliveries', t => {
   const previous = globalThis.document;
@@ -125,4 +126,24 @@ test('a lens keeps its painted record through close and reopen, and hands focus 
   view.render(swarm, null);
   assert.equal(document.querySelector('.transcript'), transcript);
   assert.equal(tool.open, false);
+});
+
+test('a lens that is thrown at the edge keeps its close control on the screen', () => {
+  const view = { width: 1280, height: 720 };
+  // The rect a drag from (1050,105) to (1240,230) left behind at 1280x720:
+  // the frame and the close control in its top-right corner had both crossed
+  // the right edge of the viewport.
+  const thrown = confine({ left: 1016, top: 197, right: 1436, bottom: 442 }, view, { x: 190, y: 125 });
+  const moved = thrown.x - 190;
+  assert.ok(moved < 0, 'the window is pulled back from beyond the right edge');
+  assert.ok(1436 + moved <= view.width - 10, 'the right edge, where the close control sits, lands inside');
+  assert.ok(1016 + moved >= 0, 'pulling it back never pushes the opposite edge out');
+  assert.equal(thrown.y, 125, 'a vertical position that was already inside is left alone');
+  // A window taller than the viewport overhangs the floor, never the ceiling,
+  // so the bar and its close control stay reachable.
+  assert.deepEqual(confine({ left: 40, top: -120, right: 500, bottom: 900 }, view, { x: 0, y: -120 }), { x: 0, y: 10 });
+  // Wider than the viewport: it overhangs away from the close control.
+  assert.deepEqual(confine({ left: -60, top: 60, right: 1340, bottom: 600 }, view, { x: 0, y: 0 }), { x: -70, y: 0 });
+  // A window that is already inside is not moved at all.
+  assert.deepEqual(confine({ left: 100, top: 100, right: 500, bottom: 400 }, view, { x: 12, y: 8 }), { x: 12, y: 8 });
 });

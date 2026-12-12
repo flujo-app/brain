@@ -266,7 +266,7 @@ footer b{color:#9b8257;font-weight:400}
   .brand-word{font-size:18px}
   #swarm-status{font-size:9px}
   .swarm-shell{inset:44px 0 0}
-  .o-window,.o-window[data-side]{left:0;right:0;top:auto;bottom:62px;width:auto;translate:0 0}
+  .o-window,.o-window[data-side]{left:0;right:0;top:auto;bottom:72px;width:auto;translate:0 0}
   .o-window__frame{max-height:72vh;border-radius:16px 16px 0 0}
   .o-window__frame::before{border-top-left-radius:16px}
   .o-window__frame::after{display:none}
@@ -287,13 +287,36 @@ footer b{color:#9b8257;font-weight:400}
 }
 @media(max-width:520px){
   .read-only{display:none}
+  /* The masthead keeps one line: the full read, with its freshness, is on the
+   * scope line directly beneath it. */
+  .swarm-top{gap:7px}
+  .swarm-top button{padding:6px 8px}
+  #swarm-status{white-space:nowrap}
   .field-legend{gap:4px 10px;font-size:8.5px;letter-spacing:.05em}
   .legend-note{display:none}
   .caption-kicker{display:none}
+  /* A phone cannot hold seven keys in one row without pushing a lens off the
+   * edge, and a row that scrolls hides whichever instrument sits last. The
+   * dock folds into a keypad instead: four seats to a row, the short row
+   * centred under it, every key the same width, every word still a word. */
+  .o-dock{padding:0 9px 7px}
+  .o-dock__keys{flex-wrap:wrap;justify-content:center;overflow:visible;gap:2px;padding:6px 7px;border-radius:19px}
+  .o-dock__slot{flex:0 0 calc(25% - 1.5px);display:flex}
+  .o-dock__key{width:100%;padding:7px 4px;gap:5px}
+  .o-dock__label{font-size:8.5px;letter-spacing:.1em}
+  .o-window,.o-window[data-side]{bottom:126px}
+  .space-caption{bottom:138px}
 }
 @media(max-height:620px){
   .o-window__frame,.o-window[data-side=left] .o-window__frame,.o-window[data-side=right] .o-window__frame{max-height:calc(100vh - 162px)}
   .space-caption{bottom:96px}
+}
+/* A short, narrow viewport keeps the folded keypad, so the caption keeps its
+ * seat above it rather than taking the short-height one. */
+@media(max-width:520px) and (max-height:620px){
+  .o-window,.o-window[data-side]{bottom:126px}
+  .space-caption{bottom:138px}
+  .o-window__frame{max-height:calc(100vh - 216px)}
 }
 @media(prefers-reduced-motion:reduce){
   .field-nebula{filter:none;opacity:.32}
